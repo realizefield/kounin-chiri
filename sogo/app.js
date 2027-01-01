@@ -59,6 +59,15 @@ function renderTabs(){
   $("#modes").innerHTML=MODES.filter(([k])=>hasM(u,k)).map(([k,n])=>`<button role="tab" aria-selected="${k==st.m}" data-m="${k}">${k==="graph"&&u.gn||n}</button>`).join("");{const a=$("#modes [aria-selected=true]");if(a)$("#modes").scrollLeft=a.offsetLeft-$("#modes").offsetLeft-20}
 }
 const head=u=>`<h2>第${u.no}講　${esc(u.title)}</h2><p class="meta">${esc(u.era)}</p>`;
+/* 印刷用のテキストと確認テスト（print/uNN-text.pdf・uNN-test.pdf。作り方は src/print/） */
+const prbox=u=>{const n=String(u.no).padStart(2,"0");return `<section class="prbox" aria-label="印刷用のテキストと確認テスト"><ul>${[["text","📖 テキスト","A4の紙1枚（表と裏）"],["test","📝 確認テスト","A4の紙1枚・10問（答えつき）"]].map(([k,t,d])=>{const f=`href="print/u${n}-${k}.pdf" target="_blank" rel="noopener"`,nm=t.slice(t.indexOf(" ")+1);return `<li><span><b>${t}</b><small>${d}</small></span><a ${f} aria-label="${nm}を見る">見る</a><a ${f} data-print aria-label="${nm}を印刷する">🖨 印刷</a></li>`}).join("")}</ul><p>全28講をまとめて開く：<a href="print/all-text.pdf" target="_blank" rel="noopener">テキスト</a>　<a href="print/all-test.pdf" target="_blank" rel="noopener">確認テスト</a></p></section>`};
+document.addEventListener("click",e=>{const a=e.target.closest("[data-print]");
+  /* スマホ・タブレットや、PDFを中で開けないブラウザでは、ふつうにPDFを開く（そこから印刷する） */
+  if(!a||e.ctrlKey||e.metaKey||e.shiftKey||!navigator.pdfViewerEnabled||!matchMedia("(hover:hover) and (pointer:fine)").matches)return;
+  e.preventDefault();const old=$("#prf");if(old)old.remove();
+  const i=document.createElement("iframe");i.id="prf";i.title="印刷用";i.style.cssText="position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0";
+  i.onload=()=>setTimeout(()=>{try{i.contentWindow.focus();i.contentWindow.print()}catch(x){location.href=a.href}},300);
+  i.src=a.href;document.body.append(i);toast("印刷の画面を開いています…")});
 
 /* ----- 流れで学ぶ ----- */
 /* 地図：土台(BASES)に絵と語句を重ねる。語句は赤シートでかくれる */
@@ -92,7 +101,7 @@ const short=d=>{const i=d.indexOf("。");return i>0?d.slice(0,i+1):d};
 function kpTable(s){const r=keysIn(s);if(!r.length)return "";
   return `<details class="kp"><summary>📋 重要ポイントの整理（${r.length}語）</summary><div class="scroll"><table><thead><tr><th>重要語句</th><th>ポイント</th></tr></thead><tbody>${r.map(k=>`<tr><td>${esc(k)}<br><small>${esc(TERMS[k].r)}</small></td><td>${esc(short(TERMS[k].d))}</td></tr>`).join("")}</tbody></table></div>${s.point?`<div class="point">${fmt(s.point)}</div>`:""}</details>`}
 function flow(u){
-  return head(u)+`<div class="catch">${esc(u.catch)}</div>`+
+  return head(u)+prbox(u)+`<div class="catch">${esc(u.catch)}</div>`+
   `<section class="illus"><div class="steps">${u.flowSteps.map(s=>`<div><span>${esc(s)}</span></div>`).join("")}</div></section>`+
   `${u.ugoku?`<p style="text-align:center"><a class="btn fill" style="display:inline-block;text-decoration:none" href="${UGOKU}#u${u.ugoku}-1" target="_blank" rel="noopener">🗺️ 動く地図で見る（中学地理の教材）</a></p>`:""}<p class="howto">赤い字と、地図の中の語句が重要語句。右下の「赤シート」でかくし、タップで1つずつめくれます。語句をタップすると説明が出ます。🎀をおすと、四国めたんの声と字幕の解説が始まります。</p>`+
   u.secs.map((s,si)=>`<section class="card"><h3>${esc(s.h)}</h3>${s.p.map(p=>`<p>${fmt(p)}</p>`).join("")}${s.wide?`<div class="wide">${fmt(s.wide)}</div>`:""}${figs(s)}${s.tbl||""}${s.html||""}${wbHtml(s,u,si)}${s.point?`<div class="point">${fmt(s.point)}</div>`:""}${s.exam?`<div class="exam">${fmt(s.exam)}</div>`:""}${kpTable(s)}<div class="secbtns"><button class="btn vobtn" data-act="voice" data-sec="${si}">${s.vo?"🎀 めたんの解説を聞く":"🔊 音声解説"}</button>${secQs(u,si).length>=2?`<button class="btn secmini" data-act="mini" data-sec="${si}">${"①②③④⑤⑥⑦⑧⑨⑩"[si]} のミニテスト</button>`:""}${(u.jq||[]).some(q=>q.s===si)?`<button class="btn fill" data-m="jisa">✏️ 時差の問題（${u.jq.length}問）</button>`:""}</div></section>`).join("")+
