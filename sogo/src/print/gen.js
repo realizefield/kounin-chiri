@@ -18,7 +18,15 @@ function kana(w,r){if(!r||!/[一-龠]/.test(w)||/[（(0-9０-９A-Za-z]/.test(w)
   if(!m)return esc(w);let i=1;return ps.map(p=>/[一-龠々]/.test(p)?`<ruby>${p}<rt>${m[i++]}</rt></ruby>`:esc(p)).join("")}
 function inl(s,seen){return RB(esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\[\[(.+?)\]\]|\(\((.+?)\)\)/g,(m,a,b)=>{const[t,k0]=(a||b).split("="),k=k0||t.replace(/\{([^:{}]+):[^{}]+\}/g,"$1"),y=TERMS[k];
   let h=t;if(y&&t===k&&!seen.has(k)){seen.add(k);h=kana(t,y.r)}return a?`<b class="k">${h}</b>`:h}))}
-function mapSvg(f){const b=BASES[f.b].replace(/data-c="([^"]+)" fill="[^"]+"/g,(m,c)=>f.f[c]?`fill="${f.f[c]}"`:m);return `<svg viewBox="${f.v}" class="map">${b}${f.g}${f.h}${f.t}</svg>`}
+// 紙では地図が小さくなるので、地図の中の言葉を、ほかの言葉や地点の印と重ならないところまで大きくする
+function big(f){const[vx,vy,vw,vh]=f.v.split(" ").map(Number),z=vw/900,re=/<g class="[^"]*\bml\b[^"]*"[^>]*><rect x="([-\d.]+)" y="([-\d.]+)" width="([-\d.]+)" height="([-\d.]+)"[\s\S]*?<\/g>/g;
+  const L=[...f.t.matchAll(re)].map(m=>{const[x,y,w,h]=m.slice(1,5).map(Number);return{x,y,w,h,s:1,ax:.5,ay:.5}}),P=[...f.t.matchAll(/<circle cx="([-\d.]+)" cy="([-\d.]+)"/g)].map(m=>[+m[1],+m[2]]);
+  const box=(l,s,ax,ay)=>[l.x-l.w*(s-1)*ax,l.y-l.h*(s-1)*ay,l.x+l.w+l.w*(s-1)*(1-ax),l.y+l.h+l.h*(s-1)*(1-ay)],hit=(a,b,g)=>a[0]<b[2]+g&&b[0]<a[2]+g&&a[1]<b[3]+g&&b[1]<a[3]+g;
+  for(let s=1.05;s<1.56;s+=.05)for(const l of L){if(l.s<s-.06)continue;const now=L.map(o=>o===l?null:box(o,o.s,o.ax,o.ay)),o0=box(l,1,0,0);
+    for(const[ax,ay]of [[.5,.5],[.5,1],[.5,0],[1,.5],[0,.5],[1,1],[0,1],[1,0],[0,0]]){const b=box(l,s,ax,ay);if(b[0]<vx+2*z||b[1]<vy+2*z||b[2]>vx+vw-2*z||b[3]>vy+vh-2*z)continue;
+      if(now.some(o=>o&&hit(b,o,2*z)&&!hit(o0,o,0)))continue;if(P.some(([x,y])=>{const q=[x,y,x,y];return hit(b,q,4*z)&&!hit(o0,q,4*z)}))continue;Object.assign(l,{s,ax,ay});break}}
+  let i=0;big.n=(big.n||[]).concat(L.map(l=>l.s*21*z*92/vw/.3528));return f.t.replace(re,m=>{const l=L[i++],b=box(l,l.s,l.ax,l.ay);return `<g transform="translate(${(b[0]-l.x*l.s).toFixed(1)} ${(b[1]-l.y*l.s).toFixed(1)}) scale(${l.s.toFixed(2)})">${m}</g>`})}
+function mapSvg(f){const b=BASES[f.b].replace(/data-c="([^"]+)" fill="[^"]+"/g,(m,c)=>f.f[c]?`fill="${f.f[c]}"`:m);return `<svg viewBox="${f.v}" class="map">${b}${f.g}${f.h}${big(f)}</svg>`}
 const host=h=>`<div class="h"><template shadowrootmode="open"><link-css></link-css><div class="fig mapf">${h.replace(/ style="[^"]*max-width[^"]*"/g,"").replace(/[^>。]*タップすると、説明が出ます。?/g,"")}</div></template></div>`;
 const DROP={"5④":["tbl"],"6⑤":["tbl"]};// 紙では省く表
 function text(u){const seen=new Set();let n=0;const secs=u.secs.map((s,i)=>{const key=u.no+s.h[0],figs=[];
@@ -103,4 +111,5 @@ if(require.main===module)(async()=>{const b=await chromium.launch(),us=U.filter(
   const show=s=>p.evaluate(s=>{document.querySelectorAll(".pg").forEach(e=>e.style.display=!s||s.includes(e.dataset.g)?"":"none");const v=[...document.querySelectorAll(".pg")].filter(e=>e.style.display!=="none");document.querySelectorAll(".pg").forEach(e=>e.style.breakAfter="");v[v.length-1].style.breakAfter="auto"},s);
   const pdf=(n)=>p.pdf({path:path.join(OUT,n),preferCSSPageSize:true,printBackground:true});
   for(const[no,a,c]of ids){const k="u"+String(no).padStart(2,"0");await show([a]);await pdf(k+"-text.pdf");await show([c]);await pdf(k+"-test.pdf")}
+  const q=(big.n||[]).sort((x,y)=>x-y);if(q.length)console.log(`地図の言葉の大きさ：最小${q[0].toFixed(1)}pt 中央${q[q.length>>1].toFixed(1)}pt`);
   await b.close()})().catch(e=>{console.error(e);process.exit(1)});
