@@ -171,6 +171,10 @@ body.sheet .ml.rs:not(.open) rect{fill:var(--sheet);stroke:var(--sheet)}body.she
 svg.shr:not(.wd){max-width:500px!important}.qrow svg.shr{max-width:280px!important}
 @media(max-width:600px){svg.shr.wd{min-width:520px}.fig .scroll,.qfig{overflow-x:auto}.fig:has(.scroll svg.map,.scroll svg.lmap,.scroll svg.shr.wd) figcaption::after,.qfig:has(svg.shr.wd,svg.map)::before{content:"👆 横にずらすと、全体が見えます";display:block;font-size:12.5px;font-weight:700;color:var(--blue)}.mapf figcaption::after{content:"👆 横にずらすと、全体が見えます";display:block;font-size:12.5px;font-weight:700;color:var(--blue)}.qfig svg.map{min-width:560px}.qt{font-size:14px}.qt th,.qt td{padding:6px 7px}}
 #vofig svg{min-width:0!important}
+.hana{position:fixed;inset:0;z-index:40;pointer-events:none;overflow:hidden}.hana i{position:absolute;top:-24px;border-radius:2px;animation:hana 2.4s ease-in both}.hana .pe{border-radius:100% 0 100% 0}
+@keyframes hana{0%{transform:none;opacity:1}80%{opacity:1}100%{transform:translate(var(--x),105vh) rotate(var(--r));opacity:0}}
+@media(prefers-reduced-motion:reduce){.hana{display:none}}
+.prbox{border:2px solid var(--line);border-radius:14px;background:var(--paper);padding:4px 14px 8px;margin:10px 0 16px}.prbox ul{list-style:none;margin:0;padding:0}.prbox li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dotted var(--line)}.prbox li span{flex:1 1 170px}.prbox small{display:block;font-size:13px;color:var(--sub)}.prbox li a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:84px;padding:4px 14px;border-radius:12px;border:2px solid var(--red);color:var(--red);font-weight:700;text-decoration:none}.prbox li a[data-print]{background:#d6273a;border-color:#d6273a;color:#fff}.prbox p{margin:8px 0 0;font-size:14px;color:var(--sub)}.prbox p a{display:inline-block;padding:8px 4px;color:var(--red);font-weight:700}@media(max-width:480px){.prbox li span{flex-basis:100%}.prbox li a{flex:1}}@media print{.prbox{display:none}}
 </style></head><body>
 <header><div class="in"><h1>高認 地理総合</h1><p class="lead">江原予備校 GAMBA／地図とイラストで、中学の基礎から高認まで</p><nav class="units" id="units" aria-label="講の選択"></nav></div></header>
 <div class="wrap"><div class="modes" id="modes" role="tablist"></div><main id="view"></main><footer class="src">地図：Natural Earth（パブリックドメイン）のデータをもとに作図。気候区分は Rubel ほか（2017）による区分をもとに作図。<br>統計：農林水産省、経済産業省、総務省、財務省などの資料による。年はそれぞれの図や表に書いています。「高認の類題」は、過去問の出方をもとに新しくつくった問題で、実際の過去問ではありません。<br>用語：「冷帯」は「亜寒帯」、「イスラム教」は「イスラーム」と同じです。<br>音声：VOICEVOX:四国めたん</footer></div>
@@ -178,4 +182,4 @@ svg.shr:not(.wd){max-width:500px!important}.qrow svg.shr{max-width:280px!importa
 <div class="pop" id="pop"><div class="sheetbox" id="popBox"></div></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="vo" id="vo" role="dialog" aria-label="音声解説"></div>
-<script src="data/index.js"></script><script src="app.js"></script></body></html>
+<script src="data/index.js"></script><script src="app.js?v=3"></script></body></html>

@@ -59,6 +59,15 @@ function renderTabs(){
   $("#modes").innerHTML=MODES.filter(([k])=>hasM(u,k)).map(([k,n])=>`<button role="tab" aria-selected="${k==st.m}" data-m="${k}">${k==="graph"&&u.gn||n}</button>`).join("");{const a=$("#modes [aria-selected=true]");if(a)$("#modes").scrollLeft=a.offsetLeft-$("#modes").offsetLeft-20}
 }
 const head=u=>`<h2>第${u.no}講　${esc(u.title)}</h2><p class="meta">${esc(u.era)}</p>`;
+/* 印刷用のテキストと確認テスト（print/uNN-text.pdf・uNN-test.pdf。作り方は src/print/） */
+const prbox=u=>{const n=String(u.no).padStart(2,"0");return `<section class="prbox" aria-label="印刷用のテキストと確認テスト"><ul>${[["text","📖 テキスト","A4の紙1枚（表と裏）"],["test","📝 確認テスト","A4の紙1枚・10問（答えつき）"]].map(([k,t,d])=>{const f=`href="print/u${n}-${k}.pdf" target="_blank" rel="noopener"`,nm=t.slice(t.indexOf(" ")+1);return `<li><span><b>${t}</b><small>${d}</small></span><a ${f} aria-label="${nm}を見る">見る</a><a ${f} data-print aria-label="${nm}を印刷する">🖨 印刷</a></li>`}).join("")}</ul><p>全28講をまとめて開く：<a href="print/all-text.pdf" target="_blank" rel="noopener">テキスト</a>　<a href="print/all-test.pdf" target="_blank" rel="noopener">確認テスト</a></p></section>`};
+document.addEventListener("click",e=>{const a=e.target.closest("[data-print]");
+  /* スマホ・タブレットや、PDFを中で開けないブラウザでは、ふつうにPDFを開く（そこから印刷する） */
+  if(!a||e.ctrlKey||e.metaKey||e.shiftKey||!navigator.pdfViewerEnabled||!matchMedia("(hover:hover) and (pointer:fine)").matches)return;
+  e.preventDefault();const old=$("#prf");if(old)old.remove();
+  const i=document.createElement("iframe");i.id="prf";i.title="印刷用";i.style.cssText="position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0";
+  i.onload=()=>setTimeout(()=>{try{i.contentWindow.focus();i.contentWindow.print()}catch(x){location.href=a.href}},300);
+  i.src=a.href;document.body.append(i);toast("印刷の画面を開いています…")});
 
 /* ----- 流れで学ぶ ----- */
 /* 地図：土台(BASES)に絵と語句を重ねる。語句は赤シートでかくれる */
@@ -92,7 +101,7 @@ const short=d=>{const i=d.indexOf("。");return i>0?d.slice(0,i+1):d};
 function kpTable(s){const r=keysIn(s);if(!r.length)return "";
   return `<details class="kp"><summary>📋 重要ポイントの整理（${r.length}語）</summary><div class="scroll"><table><thead><tr><th>重要語句</th><th>ポイント</th></tr></thead><tbody>${r.map(k=>`<tr><td>${esc(k)}<br><small>${esc(TERMS[k].r)}</small></td><td>${esc(short(TERMS[k].d))}</td></tr>`).join("")}</tbody></table></div>${s.point?`<div class="point">${fmt(s.point)}</div>`:""}</details>`}
 function flow(u){
-  return head(u)+`<div class="catch">${esc(u.catch)}</div>`+
+  return head(u)+prbox(u)+`<div class="catch">${esc(u.catch)}</div>`+
   `<section class="illus"><div class="steps">${u.flowSteps.map(s=>`<div><span>${esc(s)}</span></div>`).join("")}</div></section>`+
   `${u.ugoku?`<p style="text-align:center"><a class="btn fill" style="display:inline-block;text-decoration:none" href="${UGOKU}#u${u.ugoku}-1" target="_blank" rel="noopener">🗺️ 動く地図で見る（中学地理の教材）</a></p>`:""}<p class="howto">赤い字と、地図の中の語句が重要語句。右下の「赤シート」でかくし、タップで1つずつめくれます。語句をタップすると説明が出ます。🎀をおすと、四国めたんの声と字幕の解説が始まります。</p>`+
   u.secs.map((s,si)=>`<section class="card"><h3>${esc(s.h)}</h3>${s.p.map(p=>`<p>${fmt(p)}</p>`).join("")}${s.wide?`<div class="wide">${fmt(s.wide)}</div>`:""}${figs(s)}${s.tbl||""}${s.html||""}${wbHtml(s,u,si)}${s.point?`<div class="point">${fmt(s.point)}</div>`:""}${s.exam?`<div class="exam">${fmt(s.exam)}</div>`:""}${kpTable(s)}<div class="secbtns"><button class="btn vobtn" data-act="voice" data-sec="${si}">${s.vo?"🎀 めたんの解説を聞く":"🔊 音声解説"}</button>${secQs(u,si).length>=2?`<button class="btn secmini" data-act="mini" data-sec="${si}">${"①②③④⑤⑥⑦⑧⑨⑩"[si]} のミニテスト</button>`:""}${(u.jq||[]).some(q=>q.s===si)?`<button class="btn fill" data-m="jisa">✏️ 時差の問題（${u.jq.length}問）</button>`:""}</div></section>`).join("")+
@@ -168,15 +177,37 @@ function popTerm(k){
 
 /* ----- 4択テスト・用語 ----- */
 let qz=null;
-function quizStart(){const u=UNITS[st.u],src=st.m==="jisa"?u.jq.filter(q=>q.lv===jl):st.m==="map"?shuffle(mapQs(u)).slice(0,10):st.m==="graph"?u.gq:st.m==="kou"?u.kq:u.quiz;qz={items:(st.m==="jisa"||st.m==="kou"?src:shuffle(src)).map(q=>({q,ch:q.c.every(x=>x.length<2)?q.c.slice().sort():shuffle(q.c),ans:null})),i:0};}
+function quizStart(){const u=UNITS[st.u],src=st.m==="jisa"?u.jq.filter(q=>q.lv===jl):st.m==="map"?shuffle(mapQs(u)).slice(0,10):st.m==="graph"?u.gq:u.quiz;qz={items:(st.m==="jisa"?src:shuffle(src)).map(q=>({q,ch:shuffle(q.c),ans:null})),i:0};}
 function quizView(){
   const u=UNITS[st.u];if(!qz)quizStart();
-  const lv=st.m==="jisa"?`<div class="jlv" role="tablist" aria-label="問題の段階">${JLV.map((t,i)=>`<button role="tab" aria-selected="${i===jl}" data-jl="${i}">${t}<small>${u.jq.filter(q=>q.lv===i).length}問</small></button>`).join("")}</div><p class="howto">答えると、計算の手順と図が出ます。紙に式を書きながら、ゆっくり解きましょう。サマータイム（夏だけ時刻を1時間進めるしくみ）は考えません。</p>`:st.m==="kou"?`<p class="howto">高認の本番と同じように、資料を読んで答える問題です。過去問の出方をもとに、新しくつくりました。問題文の「適切」「不適切」に気をつけて、ゆっくり読みましょう。</p>`:"";
+  const lv=st.m==="jisa"?`<div class="jlv" role="tablist" aria-label="問題の段階">${JLV.map((t,i)=>`<button role="tab" aria-selected="${i===jl}" data-jl="${i}">${t}<small>${u.jq.filter(q=>q.lv===i).length}問</small></button>`).join("")}</div><p class="howto">答えると、計算の手順と図が出ます。紙に式を書きながら、ゆっくり解きましょう。サマータイム（夏だけ時刻を1時間進めるしくみ）は考えません。</p>`:"";
   if(qz.i>=qz.items.length){const ok=qz.items.filter(x=>x.ans===ansOf(x.q)).length,n=qz.items.length;
-    return head(u)+lv+`<section class="card" style="text-align:center"><div class="score">${ok} / ${n}</div><p>${ok===n?"全問正解！すばらしい！":ok>=n*.7?"よくできました！まちがえたところを見直そう。":"説明にもどって、もう一度ためそう。"}</p><div class="row" style="justify-content:center"><button class="btn fill" data-act="qretry">もう一度</button><button class="btn" data-m="flow">説明にもどる</button>${st.m==="kou"&&st.u+1<UNITS.length?`<button class="btn" data-u="${st.u+1}">つぎの講へ</button>`:""}</div></section>`}
+    return head(u)+lv+`<section class="card" style="text-align:center"><div class="score">${ok} / ${n}</div><p>${ok===n?"全問正解！すばらしい！":ok>=n*.7?"よくできました！まちがえたところを見直そう。":"説明にもどって、もう一度ためそう。"}</p><div class="row" style="justify-content:center"><button class="btn fill" data-act="qretry">もう一度</button><button class="btn" data-m="flow">説明にもどる</button></div></section>`}
   const x=qz.items[qz.i],q=x.q,A=ansOf(q),d=x.ans!=null,n=qz.items.length;
-  return head(u)+lv+`<section class="card"><div class="qhead"><span>第${qz.i+1}問 / ${n}</span><span>正解 ${qz.items.filter(y=>y.ans===ansOf(y.q)).length}</span></div><div class="bar"><i style="width:${qz.i/n*100}%"></i></div>${st.m==="kou"?`<p class="q">${qt(q.q)}</p>`:""}${q.f?`<div class="qfig fig">${q.f}${q.pr?`<small class="pr">※ 練習用につくった資料です。実際の国や町の数値ではありません。</small>`:""}</div>`:""}${st.m==="kou"?"":`<p class="q">${qt(q.q)}</p>`}<div class="choices">${x.ch.map((c,j)=>{let cl="";if(d){if(c===A)cl="ok";else if(c===x.ans)cl="ng"}return `<button class="${cl}" data-q="${j}" ${d?"disabled":""}><b>${(st.m==="kou"?"1234":"アイウエ")[j]}</b>${esc(c)}</button>`}).join("")}</div>${d?`<div class="fb ${x.ans===A?"ok":"ng"}"><strong>${x.ans===A?"⭕ 正解！":"✖ 正解は「"+esc(A)+"」"}</strong><br>${expl(q)}</div><div class="row" style="justify-content:flex-end">${st.m==="kou"?`<button class="btn" data-back="${q.s}">説明を読む：${esc(u.secs[q.s].h)}</button>`:""}<button class="btn fill" data-act="qnext">${qz.i+1>=n?"結果を見る":"つぎへ"}</button></div>`:""}</section>`;
+  return head(u)+lv+`<section class="card"><div class="qhead"><span>第${qz.i+1}問 / ${n}</span><span>正解 ${qz.items.filter(y=>y.ans===ansOf(y.q)).length}</span></div><div class="bar"><i style="width:${qz.i/n*100}%"></i></div>${q.f?`<div class="qfig fig">${q.f}</div>`:""}<p class="q">${qt(q.q)}</p><div class="choices">${x.ch.map((c,j)=>{let cl="";if(d){if(c===A)cl="ok";else if(c===x.ans)cl="ng"}return `<button class="${cl}" data-q="${j}" ${d?"disabled":""}><b>${"アイウエ"[j]}</b>${esc(c)}</button>`}).join("")}</div>${d?`<div class="fb ${x.ans===A?"ok":"ng"}"><strong>${x.ans===A?"⭕ 正解！":"✖ 正解は「"+esc(A)+"」"}</strong><br>${expl(q)}</div><div class="row" style="justify-content:flex-end"><button class="btn fill" data-act="qnext">${qz.i+1>=n?"結果を見る":"つぎへ"}</button></div>`:""}</section>`;
 }
+/* ----- 高認の類題：その講の問題を全部いちどに出す。1問正解するたびに花吹雪 ----- */
+let kz=null;
+function kouStart(){const u=UNITS[st.u];kz={u:u.no,items:u.kq.map(q=>({q,ch:q.c.every(x=>x.length<2)?q.c.slice().sort():shuffle(q.c),ans:null}))}}
+function kouCard(k){
+  const u=UNITS[st.u],x=kz.items[k],q=x.q,A=ansOf(q),d=x.ans!=null;
+  return `<section class="card kou" id="kou${k}"><div class="qhead"><span>第${k+1}問 / ${kz.items.length}</span></div><p class="q">${qt(q.q)}</p>${q.f?`<div class="qfig fig">${q.f}${q.pr?`<small class="pr">※ 練習用につくった資料です。実際の国や町の数値ではありません。</small>`:""}</div>`:""}<div class="choices">${x.ch.map((c,j)=>`<button class="${d?c===A?"ok":c===x.ans?"ng":"":""}" data-kz="${k}:${j}" ${d?"disabled":""}><b>${"1234"[j]}</b>${esc(c)}</button>`).join("")}</div>${d?`<div class="fb ${x.ans===A?"ok":"ng"}" role="status"><strong>${x.ans===A?"🌸 正解！":"✖ 正解は「"+esc(A)+"」"}</strong><br>${expl(q)}</div><div class="row" style="justify-content:flex-end"><button class="btn" data-back="${q.s}">説明を読む：${esc(u.secs[q.s].h)}</button></div>`:""}</section>`}
+function kouEnd(){
+  const n=kz.items.length,dn=kz.items.filter(x=>x.ans!=null).length,ok=kz.items.filter(x=>x.ans===ansOf(x.q)).length;
+  return dn<n?`<p class="howto" style="text-align:center">${dn} / ${n}問 答えました</p>`:`<section class="card" style="text-align:center"><div class="score">${ok} / ${n}</div><p>${ok===n?"全問正解！すばらしい！":"まちがえた問題は、解説を読んでから、もう一度ためそう。"}</p><div class="row" style="justify-content:center"><button class="btn fill" data-act="kretry">もう一度</button><button class="btn" data-m="flow">説明にもどる</button>${st.u+1<UNITS.length?`<button class="btn" data-u="${st.u+1}">つぎの講へ</button>`:""}</div></section>`}
+function kouView(){
+  if(!kz||kz.u!==UNITS[st.u].no)kouStart();
+  return head(UNITS[st.u])+`<p class="howto">高認の本番と同じように、資料を読んで答える問題です。過去問の出方をもとに、新しくつくりました。どの問題からでも始められます。問題文の「適切」「不適切」に気をつけて、ゆっくり読みましょう。</p>`+kz.items.map((_,k)=>kouCard(k)).join("")+`<div id="kouEnd">${kouEnd()}</div>`}
+function kouAns(k,j){
+  const x=kz.items[k];if(x.ans!=null)return;x.ans=x.ch[j];
+  $("#kou"+k).outerHTML=kouCard(k);$("#kouEnd").innerHTML=kouEnd();
+  if(x.ans===ansOf(x.q))hanafubuki()}
+/* 花吹雪：花びらと紙ふぶきが、画面の上から舞いおりる */
+function hanafubuki(){
+  const b=document.createElement("div");b.className="hana";b.setAttribute("aria-hidden","true");
+  const C=["#ffb7c9","#ff8fab","#ffd9e2","#ffd166","#7cc6fe","#8fd694"];
+  b.innerHTML=Array.from({length:70},(_,i)=>{const r=Math.random,s=9+r()*10,p=i%5<3;return `<i class="${p?"pe":""}" style="left:${(r()*100).toFixed(1)}%;width:${s.toFixed(0)}px;height:${(p?s:s*.6).toFixed(0)}px;background:${C[p?i%3:3+i%3]};--x:${(r()*160-80).toFixed(0)}px;--r:${(r()*900-450).toFixed(0)}deg;animation-duration:${(1.8+r()*1.6).toFixed(2)}s;animation-delay:${(r()*.6).toFixed(2)}s"></i>`}).join("");
+  document.body.appendChild(b);setTimeout(()=>b.remove(),4200)}
 function termsView(){const u=UNITS[st.u],ks=unitKeys(u);
   return head(u)+`<p class="howto">タップすると説明が出ます。この講で出てきた語句です。</p><div class="terms">${ks.map(k=>`<button data-k="${esc(k)}">${esc(k)}<small>${esc(TERMS[k].r)}</small></button>`).join("")}</div>`}
 
@@ -218,7 +249,7 @@ function voSpeak(s,i){
 function render(){
   const u=UNITS[st.u];if(!hasM(u,st.m))st.m="flow";
   renderTabs();
-  $("#view").innerHTML=st.m==="flow"?flow(u):st.m==="terms"?termsView():quizView();
+  $("#view").innerHTML=st.m==="flow"?flow(u):st.m==="terms"?termsView():st.m==="kou"?kouView():quizView();
   document.title=`第${u.no}講 ${u.title}｜${C.title}｜江原予備校`;
   document.body.classList.toggle("sheet",st.sheet&&st.m==="flow");
   $("#fabSheet").classList.toggle("hide",st.m!=="flow");
@@ -232,7 +263,7 @@ const js=f=>loaded[f]||(loaded[f]=new Promise((ok,ng)=>{const s=document.createE
 const VER=(document.currentScript&&document.currentScript.src.match(/\?.*$/)||[""])[0];
 const load=i=>{const u=UNITS[i];return Promise.all([js("u"+String(u.no).padStart(2,"0")),...u.b.map(b=>js("b-"+b))])};
 function go(u,m,then){
-  st.u=u;st.m=m;qz=null;const me=go.n=(go.n||0)+1;
+  st.u=u;st.m=m;qz=null;if(m!=="kou"||!kz||kz.u!==UNITS[u].no)kz=null;const me=go.n=(go.n||0)+1;
   if(!UNITS[u].secs)$("#view").innerHTML=`<p class="howto" style="padding:40px 0;text-align:center">読みこんでいます…</p>`;
   load(u).then(()=>{if(me!==go.n)return;render();window.scrollTo(0,0);if(then)then();if(UNITS[u+1])setTimeout(()=>load(u+1).catch(()=>{}),1500)},
    ()=>{if(me===go.n)$("#view").innerHTML=`<section class="card" style="text-align:center"><p>読みこめませんでした。インターネットにつながっているか、たしかめてください。</p><button class="btn fill" data-u="${u}">もう一度</button></section>`})}
@@ -252,12 +283,14 @@ document.addEventListener("click",e=>{
   if(b=c(".rs,.gl")){const k=b.dataset.k;if(document.body.classList.contains("sheet")&&b.classList.contains("rs")&&!b.classList.contains("open")){b.classList.add("open");return}if(c("#vosub"))return;popTerm(k);return}
   if(b=c("[data-k]")){popTerm(b.dataset.k);return}
   if(b=c("[data-mt]")){const [k,j]=b.dataset.mt.split(":").map(Number),x=mt.items[k];if(x.ans==null){x.ans=x.ch[j];miniRender()}return}
+  if(b=c("[data-kz]")){kouAns(...b.dataset.kz.split(":").map(Number));return}
   if(b=c("[data-q]")){const x=qz.items[qz.i];if(x.ans==null){x.ans=x.ch[+b.dataset.q];$("#view").innerHTML=quizView()}return}
   if(b=c("[data-act]")){
     const a=b.dataset.act,u=UNITS[st.u];
     if(a==="close")$("#pop").classList.remove("on");
     else if(a==="mini")miniOpen(u,b.dataset.sec!=null?+b.dataset.sec:null);
     else if(a==="qnext"){qz.i++;$("#view").innerHTML=quizView();window.scrollTo(0,0)}
+    else if(a==="kretry"){kouStart();$("#view").innerHTML=kouView();window.scrollTo(0,0)}
     else if(a==="qretry"){quizStart();$("#view").innerHTML=quizView()}
     else if(a==="voice")voOpen(+b.dataset.sec);
     else if(a==="voclose")voClose();
